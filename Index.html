@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Aura Clicker</title>
+
+<style>
+body{
+ margin:0;
+ background:linear-gradient(135deg,#020617,#0f172a);
+ color:white;
+ font-family:Arial;
+ display:flex;
+ justify-content:center;
+}
+.container{
+ width:360px;
+ margin-top:15px;
+ background:#0f172a;
+ padding:20px;
+ border-radius:20px;
+ text-align:center;
+ position:relative;
+}
+button{
+ width:100%;
+ padding:14px;
+ margin-top:10px;
+ border:none;
+ border-radius:12px;
+ cursor:pointer;
+ font-size:15px;
+}
+.click{background:#22c55e;font-size:20px;}
+.square{
+ background:#020617;
+ padding:18px;
+ border-radius:16px;
+ margin-top:15px;
+ cursor:pointer;
+}
+.hidden{display:none;}
+.bar{
+ background:#1e293b;
+ height:12px;
+ border-radius:10px;
+ margin-top:6px;
+}
+.bar-fill{
+ height:100%;
+ width:0%;
+ border-radius:10px;
+ background:#38bdf8;
+}
+.missao{
+ background:#020617;
+ padding:12px;
+ border-radius:12px;
+ margin-top:10px;
+}
+.float{
+ position:absolute;
+ color:#22c55e;
+ font-weight:bold;
+ pointer-events:none;
+ animation: subir 1s forwards;
+}
+@keyframes subir{
+ from{opacity:1;transform:translateY(0);}
+ to{opacity:0;transform:translateY(-40px);}
+}
+/* ===== RODAPÉ ===== */
+footer{
+ position:fixed;
+ bottom:0;
+ width:100%;
+ background:#0f172a;
+ text-align:center;
+ padding:10px 0;
+ font-size:14px;
+ border-top:1px solid #1e293b;
+}
+footer a{
+ color:#38bdf8;
+ text-decoration:none;
+}
+footer a:hover{
+ text-decoration:underline;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container" id="container">
+
+<!-- GAME -->
+<div id="game">
+<h1>✨ Aura Clicker</h1>
+
+<h2 id="aura">0</h2>
+<p>Aura</p>
+
+<button class="click" onclick="clicar()">FARMAR AURA</button>
+
+<p>Nível <span id="nivel">1</span></p>
+<div class="bar"><div class="bar-fill" id="xpBar"></div></div>
+<p id="nivelInfo"></p>
+
+<div class="square" onclick="abrir('missoes')">🎯 MISSÕES</div>
+<div class="square" onclick="abrir('upgrades')">🛒 UPGRADES</div>
+<div class="square" onclick="abrir('prestigio')">🔁 RENASCIMENTO</div>
+<div class="square" onclick="resetar()">⚠️ RESETAR TUDO</div>
+</div>
+
+<!-- MISSOES -->
+<div id="missoes" class="hidden">
+<h2>🎯 Missões</h2>
+
+<div class="missao">
+<p id="m1txt"></p>
+<p id="m1prog"></p>
+</div>
+
+<div class="missao">
+<p id="m2txt"></p>
+<p id="m2prog"></p>
+</div>
+
+<div class="missao">
+<p id="m3txt"></p>
+<p id="m3prog"></p>
+</div>
+
+<button onclick="voltar()">⬅ Voltar</button>
+</div>
+
+<!-- LOJA -->
+<div id="upgrades" class="hidden">
+<h2>🛒 Loja</h2>
+
+<button onclick="upgradeClique()">
+Farmar mais Aura — <span id="custoClique"></span> Aura
+</button>
+
+<button onclick="upgradeClickBonus()">
+Farmar mais cliques — <span id="custoXp"></span> Aura
+</button>
+
+<button onclick="voltar()">⬅ Voltar</button>
+</div>
+
+<!-- PRESTIGIO -->
+<div id="prestigio" class="hidden">
+<h2>🔁 Renascimento</h2>
+<p>Requisito: Nível <span id="reqNivel"></span> + Aura mínima <span id="reqAura"></span></p>
+<p>Nível atual: <span id="nivelP"></span></p>
+<p>Renasceu: <span id="prest"></span>x</p>
+<p>Bônus: <span id="multi"></span></p>
+<p id="faltaPrest"></p>
+<button id="btnPrest" onclick="renascer()">RENASCER</button>
+<button onclick="voltar()">⬅ Voltar</button>
+</div>
+
+</div>
+
+<!-- RODAPÉ -->
+<footer>
+Gostou? Me siga no <a href="https://www.youtube.com/@VTvitinho-01" target="_blank">YouTube</a> para mais minigames como esse!
+</footer>
+
+<script>
+/* ===== DADOS ===== */
+let aura=+localStorage.getItem("aura")||0
+let poder=+localStorage.getItem("poder")||1
+let nivel=+localStorage.getItem("nivel")||1
+let xp=+localStorage.getItem("xp")||0
+let prest=+localStorage.getItem("prest")||0
+
+let custoClique=+localStorage.getItem("custoClique")||25
+let custoXp=+localStorage.getItem("custoXp")||40
+let clickBonus=+localStorage.getItem("clickBonus")||1
+
+/* ===== FUNÇÃO PARA CRIAR NOVA MISSÃO COM RECOMPENSA ALEATÓRIA ===== */
+function novaMissao(tipo){
+  return {
+    tipo:tipo,
+    alvo:(tipo==="clique"?Math.floor(Math.random()*30)+10:
+         tipo==="comprar"?Math.floor(Math.random()*5)+3:
+         Math.floor(Math.random()*50)+10),
+    atual:0,
+    recompensa:Math.floor(Math.random()*20)+1 // 1 a 20 Aura
+  }
+}
+
+/* ===== MISSÕES ===== */
+let missao1 = JSON.parse(localStorage.getItem("missao1")) || novaMissao("clique")
+let missao2 = JSON.parse(localStorage.getItem("missao2")) || novaMissao("comprar")
+let missao3 = JSON.parse(localStorage.getItem("missao3")) || novaMissao("ganhar")
+
+/* ===== PRESTIGIO ===== */
+let reqNivelPrest=+localStorage.getItem("reqNivelPrest")||10
+let reqAuraPrest=+localStorage.getItem("reqAuraPrest")||100
+
+const auraTxt=document.getElementById("aura")
+const nivelTxt=document.getElementById("nivel")
+const xpBar=document.getElementById("xpBar")
+const nivelInfo=document.getElementById("nivelInfo")
+
+const btnPrest=document.getElementById("btnPrest")
+const reqNivel=document.getElementById("reqNivel")
+const reqAura=document.getElementById("reqAura")
+const faltaPrest=document.getElementById("faltaPrest")
+
+/* ===== CLICK ===== */
+function clicar(){
+ for(let i=0;i<clickBonus;i++){
+   let ganho=poder*(1+prest*0.25)
+   aura+=ganho
+   xp++
+
+   if(missao1.tipo==="clique") missao1.atual++
+   if(missao3.tipo==="ganhar") missao3.atual+=ganho
+
+   efeito("+"+ganho.toFixed(1))
+ }
+
+ if(xp>=nivel*10){
+  xp-=nivel*10
+  nivel++
+ }
+
+ atualizar()
+}
+
+/* ===== LOJA ===== */
+function upgradeClique(){
+ if(aura>=custoClique){
+  aura-=custoClique
+  poder++
+  custoClique=Math.floor(custoClique*1.55)
+  if(missao2.tipo==="comprar") missao2.atual++
+  atualizar()
+ }
+}
+
+function upgradeClickBonus(){
+ if(aura>=custoXp){
+  aura-=custoXp
+  clickBonus++
+  custoXp=Math.floor(custoXp*1.6)
+  atualizar()
+ }
+}
+
+/* ===== PRESTIGIO ===== */
+function renascer(){
+ if(nivel>=reqNivelPrest && aura>=reqAuraPrest){
+  aura=0
+  poder=1
+  clickBonus=1
+  custoClique=25
+  custoXp=40
+  nivel=1
+  xp=0
+  prest++
+
+  missao1 = novaMissao("clique")
+  missao2 = novaMissao("comprar")
+  missao3 = novaMissao("ganhar")
+
+  reqNivelPrest = Math.floor(reqNivelPrest * 1.5)
+  reqAuraPrest = Math.floor(reqAuraPrest * 1.55)
+ }
+ atualizar()
+}
+
+/* ===== RESETAR ===== */
+function resetar(){
+  if(confirm("Tem certeza que quer resetar todo o progresso?")){
+    localStorage.clear()
+    aura=0; poder=1; nivel=1; xp=0; prest=0
+    clickBonus=1; custoClique=25; custoXp=40
+    reqNivelPrest=10; reqAuraPrest=100
+    missao1 = novaMissao("clique")
+    missao2 = novaMissao("comprar")
+    missao3 = novaMissao("ganhar")
+    atualizar()
+  }
+}
+
+/* ===== EFEITO ===== */
+function efeito(txt){
+ let f=document.createElement("div")
+ f.className="float"
+ f.innerText=txt
+ f.style.left=Math.random()*80+10+"%"
+ f.style.top="55%"
+ container.appendChild(f)
+ setTimeout(()=>f.remove(),1000)
+}
+
+/* ===== UPDATE ===== */
+function atualizar(){
+ auraTxt.innerText=Math.floor(aura)
+ nivelTxt.innerText=nivel
+
+ let precisa=nivel*10
+ xpBar.style.width=(xp/precisa)*100+"%"
+ nivelInfo.innerText=`Faltam ${Math.max(0,precisa-xp)} cliques para subir para o nível ${nivel+1}`
+
+ document.getElementById("m1txt").innerText=`Clique ${missao1.alvo} vezes — Recompensa: ${missao1.recompensa} pontos de Aura`
+ document.getElementById("m1prog").innerText=`${missao1.atual}/${missao1.alvo}`
+ if(missao1.atual>=missao1.alvo){aura+=missao1.recompensa; missao1=novaMissao("clique")}
+
+ document.getElementById("m2txt").innerText=`Compre na loja ${missao2.alvo} vezes — Recompensa: ${missao2.recompensa} pontos de Aura`
+ document.getElementById("m2prog").innerText=`${missao2.atual}/${missao2.alvo}`
+ if(missao2.atual>=missao2.alvo){aura+=missao2.recompensa; missao2=novaMissao("comprar")}
+
+ document.getElementById("m3txt").innerText=`Ganhe ${missao3.alvo.toFixed(0)} de Aura — Recompensa: ${missao3.recompensa} pontos de Aura`
+ document.getElementById("m3prog").innerText=`${missao3.atual.toFixed(0)}/${missao3.alvo.toFixed(0)}`
+ if(missao3.atual>=missao3.alvo){aura+=missao3.recompensa; missao3=novaMissao("ganhar")}
+
+ document.getElementById("custoClique").innerText=custoClique
+ document.getElementById("custoXp").innerText=custoXp
+
+ document.getElementById("nivelP").innerText=nivel
+ document.getElementById("prest").innerText=prest
+ document.getElementById("multi").innerText=(1+prest*0.25).toFixed(2)+"x"
+
+ reqNivel.innerText=reqNivelPrest
+ reqAura.innerText=reqAuraPrest
+
+ let podeRenascer=(nivel>=reqNivelPrest && aura>=reqAuraPrest)
+ btnPrest.disabled = !podeRenascer
+
+ if(!podeRenascer){
+   let faltaN = Math.max(0,reqNivelPrest-nivel)
+   let faltaA = Math.max(0,reqAuraPrest-Math.floor(aura))
+   faltaPrest.innerText=`Faltam ${faltaN} Nível e ${faltaA} Aura para renascer`
+ } else {
+   faltaPrest.innerText=''
+ }
+
+ salvar()
+}
+
+/* ===== SAVE ===== */
+function salvar(){
+ localStorage.setItem("aura",aura)
+ localStorage.setItem("poder",poder)
+ localStorage.setItem("nivel",nivel)
+ localStorage.setItem("xp",xp)
+ localStorage.setItem("prest",prest)
+ localStorage.setItem("custoClique",custoClique)
+ localStorage.setItem("custoXp",custoXp)
+ localStorage.setItem("clickBonus",clickBonus)
+ localStorage.setItem("reqNivelPrest",reqNivelPrest)
+ localStorage.setItem("reqAuraPrest",reqAuraPrest)
+ localStorage.setItem("missao1",JSON.stringify(missao1))
+ localStorage.setItem("missao2",JSON.stringify(missao2))
+ localStorage.setItem("missao3",JSON.stringify(missao3))
+}
+
+/* ===== NAVEGAÇÃO ===== */
+function abrir(id){
+ game.classList.add("hidden")
+ document.getElementById(id).classList.remove("hidden")
+}
+function voltar(){
+ game.classList.remove("hidden")
+ missoes.classList.add("hidden")
+ upgrades.classList.add("hidden")
+ prestigio.classList.add("hidden")
+}
+
+atualizar()
+</script>
+
+</body>
+</html>
